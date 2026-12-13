@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../data/database_helper.dart';
+import '../models/quiz.dart';
 import 'login_screen.dart';
-import 'tracker_screen.dart'; // Import the Tracker Screen
+import 'tracker_screen.dart';
 
 class QuizzCategoryScreen extends StatefulWidget {
   const QuizzCategoryScreen({super.key});
@@ -11,6 +13,25 @@ class QuizzCategoryScreen extends StatefulWidget {
 
 class _QuizzCategoryScreenState extends State<QuizzCategoryScreen> {
   int _selectedIndex = 0;
+  final DatabaseHelper _db = DatabaseHelper();
+  
+  List<Quiz> _quizzes = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuizzes();
+  }
+
+  Future<void> _loadQuizzes() async {
+    final quizzes = await _db.getAllQuizzes();
+    if (!mounted) return;
+    setState(() {
+      _quizzes = quizzes;
+      _loading = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +54,6 @@ class _QuizzCategoryScreenState extends State<QuizzCategoryScreen> {
         ],
       ),
       
-      // --- BOTTOM NAVIGATION BAR ---
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         onTap: (index) {
@@ -47,41 +67,67 @@ class _QuizzCategoryScreenState extends State<QuizzCategoryScreen> {
         ],
       ),
 
-      // --- BODY SWITCHER ---
       body: _selectedIndex == 0
-          ? Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                ), 
-                itemCount: 4,
-                itemBuilder: (context, index){
-                  return Card(
-                    color: const Color(0xFF1C2341),
-                    child: GestureDetector(
-                      onTap: (){
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text("Starting Quiz ${index + 1}...")),
-                        );
-                      },
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.question_answer, size: 40, color: Color(0xFF46C2CB)),
-                          SizedBox(height: 12),
-                          Text("Quiz Title", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                          Text("Quiz Subtitle", style: TextStyle(color: Colors.grey)),
-                        ],
-                      ),
-                    )
-                  );
-                }
-              ),
+          ? _buildQuizGrid()
+          : const TrackerScreen(), 
+    );
+  }
+
+  Widget _buildQuizGrid() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_quizzes.isEmpty) {
+      return const Center(
+        child: Text("No quizzes available yet.", style: TextStyle(color: Colors.grey)),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: GridView.builder(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
+        ), 
+        itemCount: _quizzes.length, // NOW READS FROM DB
+        itemBuilder: (context, index){
+          final quiz = _quizzes[index];
+          return Card(
+            color: const Color(0xFF1C2341),
+            child: GestureDetector(
+              onTap: (){
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("Starting ${quiz.title}...")),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.question_answer, size: 40, color: Color(0xFF46C2CB)),
+                    const SizedBox(height: 12),
+                    Text(
+                      quiz.title, 
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      quiz.sdgName, 
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    ),
+                  ],
+                ),
+              )
             )
-          : const TrackerScreen(), // Loads the Tracker when the 2nd tab is tapped
+          );
+        }
+      ),
     );
   }
 }

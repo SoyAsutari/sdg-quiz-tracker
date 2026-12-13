@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../data/sample_data.dart';
+import '../models/sdg_progress.dart';
 
 class SdgProgressTile extends StatelessWidget {
   final SdgProgress progress;

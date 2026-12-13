@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../utils/validators.dart';
 import '../theme/app_theme.dart';
-import 'create_edit_item_screen.dart';
+import '../data/database_helper.dart';
+import '../models/user.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -29,22 +31,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _handleRegister() {
+    Future<void> _handleRegister() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
 
-      // delay
-      Future.delayed(const Duration(seconds: 1), () {
-        if (!mounted) return;
-        setState(() => _isLoading = false);
+      // Create the User object
+      final newUser = User(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text, // In a real app, hash this!
+      );
 
-        // nav to create/edit screen
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const CreateEditItemScreen()),
-          (route) => false,
-        );
-      });
+      // Save to Database
+      await DatabaseHelper().insertUser(newUser);
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Registration successful! Please login.')),
+      );
+
+      // Navigate back to Login screen and clear the stack
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        (route) => false,
+      );
     }
   }
 

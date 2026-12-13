@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import '../data/database_helper.dart';
+import '../models/quiz.dart';
 import '../utils/validators.dart';
 import '../theme/app_theme.dart';
 
 class CreateEditItemScreen extends StatefulWidget {
-  // if isEditing is true, we fill the form with dummy data
-  final bool isEditing;
+  // If this is null, we are Creating. If it has a quiz, we are Editing.
+  final Quiz? quizToEdit;
 
-  const CreateEditItemScreen({super.key, this.isEditing = false});
+  const CreateEditItemScreen({super.key, this.quizToEdit});
 
   @override
   State<CreateEditItemScreen> createState() => _CreateEditItemScreenState();
@@ -19,7 +21,6 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
   String? _selectedSdg;
   String _selectedDifficulty = 'Easy';
 
-  // Dummy list for listview builder
   final List<Map<String, String>> _sdgList = [
     {'id': '1', 'title': 'No Poverty'},
     {'id': '2', 'title': 'Zero Hunger'},
@@ -28,13 +29,26 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
     {'id': '13', 'title': 'Climate Action'},
   ];
 
+  bool get isEditing => widget.quizToEdit != null;
+
   @override
   void initState() {
     super.initState();
-    // If editing populate the fields with existing data
-    _titleController = TextEditingController(text: widget.isEditing ? 'Climate Action Quiz' : '');
-    _descController = TextEditingController(text: widget.isEditing ? 'Test your knowledge on SDG 13' : '');
-    if (widget.isEditing) _selectedSdg = '13';
+    // If we are editing, fill the text fields with the existing quiz data
+    _titleController = TextEditingController(text: isEditing ? widget.quizToEdit!.title : '');
+    _descController = TextEditingController(text: isEditing ? widget.quizToEdit!.description ?? '' : '');
+    _selectedDifficulty = isEditing ? widget.quizToEdit!.difficulty : 'Easy';
+
+    if (isEditing) {
+      // Find the SDG ID from the saved string (e.g., "SDG 13 · Climate Action")
+      final savedSdgString = widget.quizToEdit!.sdgName;
+      for (var sdg in _sdgList) {
+        if (savedSdgString.contains('SDG ${sdg['id']}')) {
+          _selectedSdg = sdg['id'];
+          break;
+        }
+      }
+    }
   }
 
   @override
@@ -44,26 +58,50 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
     super.dispose();
   }
 
-    void _saveItem() {
-    if (_formKey.currentState!.validate() && _selectedSdg != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(widget.isEditing ? 'Item updated!' : 'Item created!')),
-      );
-      
-      // THIS pops the screen and goes back to wherever they came from (Admin Dashboard)
-      Navigator.pop(context); 
-    } else if (_selectedSdg == null) {
+   Future<void> _saveItem() async {
+    if (!_formKey.currentState!.validate()) return;
+    
+    if (_selectedSdg == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select an SDG category')),
       );
+      return;
     }
+
+    final sdgTitle = _sdgList.firstWhere((s) => s['id'] == _selectedSdg)['title']!;
+    
+    final quiz = Quiz(
+      id: isEditing ? widget.quizToEdit!.id : 'Q${DateTime.now().millisecondsSinceEpoch}',
+      title: _titleController.text.trim(),
+      sdgName: 'SDG $_selectedSdg · $sdgTitle',
+      difficulty: _selectedDifficulty,
+      description: _descController.text.trim(),
+    );
+
+    try {
+      if (isEditing) {
+        await DatabaseHelper().updateQuiz(quiz);
+      } else {
+        await DatabaseHelper().insertQuiz(quiz);
+      }
+      print("DEBUG: Successfully saved quiz: ${quiz.title}"); // <-- ADD THIS
+    } catch (e) {
+      print("=========== SAVE ERROR: $e ==========="); // <-- ADD THIS
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(isEditing ? 'Quiz updated!' : 'Quiz created!')),
+    );
+    
+    Navigator.pop(context, true); 
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isEditing ? 'Edit Quiz Item' : 'Create Quiz Item'),
+        title: Text(isEditing ? 'Edit Quiz Item' : 'Create Quiz Item'),
         backgroundColor: AppTheme.primaryBlue,
         foregroundColor: Colors.white,
       ),
@@ -74,11 +112,10 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // container with boxdecoration
-               Container(
+              Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C2341), // Dark card color
+                  color: const Color(0xFF1C2341),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Colors.grey.shade800),
                   boxShadow: [
@@ -91,7 +128,6 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
                 ),
                 child: Column(
                   children: [
-                    // title field
                     TextFormField(
                       controller: _titleController,
                       decoration: const InputDecoration(labelText: 'Quiz Title'),
@@ -99,7 +135,6 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // description field
                     TextFormField(
                       controller: _descController,
                       maxLines: 3,
@@ -108,7 +143,6 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // diff dropdown
                     DropdownButtonFormField<String>(
                       value: _selectedDifficulty,
                       decoration: const InputDecoration(labelText: 'Difficulty'),
@@ -128,7 +162,6 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
               ),
               const SizedBox(height: 12),
 
-              // listview builder
               ListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -179,10 +212,9 @@ class _CreateEditItemScreenState extends State<CreateEditItemScreen> {
               ),
               const SizedBox(height: 32),
 
-              // Save Button
               ElevatedButton(
                 onPressed: _saveItem,
-                child: Text(widget.isEditing ? 'Update Item' : 'Create Item'),
+                child: Text(isEditing ? 'Update Item' : 'Create Item'),
               ),
             ],
           ),

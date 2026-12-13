@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
-import 'screens/welcome.dart'; // Make sure this path matches where your friend put welcome.dart
+import 'screens/welcome.dart';
+import 'data/seed_data.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await seedQuizzes(); 
   runApp(const MyApp());
 }
 

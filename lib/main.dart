@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/welcome.dart';
 import 'data/seed_data.dart';
+import 'widgets/connectivity_banner.dart'; // Import the banner
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,10 @@ class MyApp extends StatelessWidget {
         ),
       ),
       home: const WelcomeScreen(),
+      // WE USE THE BUILDER HERE INSTEAD
+      builder: (context, child) {
+        return ConnectivityBanner(child: child!);
+      },
     );
   }
 }
